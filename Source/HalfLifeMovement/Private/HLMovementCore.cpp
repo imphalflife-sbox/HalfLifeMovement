@@ -120,3 +120,12 @@ namespace HLMovementCore
         return FVector::ZeroVector;
     }
 }
+
+namespace HLMovementCore
+{
+    FVector OwnVelocityUnderBelt(const FVector& Velocity, const FVector& BeltNow, const FVector& BeltAddedLastFrame)
+    {
+        if (BeltNow.IsNearlyZero()) { return Velocity; } // off a belt: keep whatever it gave you
+        return Velocity - BeltAddedLastFrame;             // on a belt: remove only what we added
+    }
+}

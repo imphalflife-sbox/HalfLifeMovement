@@ -34,6 +34,15 @@ namespace HLMovementCore
     FVector ClipVelocity(const FVector& Velocity, const FVector& PlaneNormal, float Overbounce);
 
     /**
+     * Conveyor belts (HL1 basevelocity): the player's own velocity, under a belt's push. Velocity only
+     * carries the push if it was added last frame (BeltAddedLastFrame), so exactly that is removed. Landing
+     * on or stepping onto a belt (nothing added yet) removes nothing: the belt then adds ON TOP of your
+     * speed, so a bhop off a belt gains its speed like HL1. Off a belt (BeltNow zero) nothing is removed
+     * either, so leaving a belt keeps its speed.
+     */
+    FVector OwnVelocityUnderBelt(const FVector& Velocity, const FVector& BeltNow, const FVector& BeltAddedLastFrame);
+
+    /**
      * PM_FlyMove-style clip of a full 3D velocity against the surfaces actually touched this frame
      * (unit normals). Only planes the velocity moves INTO are clipped (moving away is untouched); if
      * no single clip leaves the velocity out of every plane, it slides along the crease of two

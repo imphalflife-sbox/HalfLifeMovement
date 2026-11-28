@@ -164,6 +164,9 @@ static bool    GHLApplyDesiredVelocity = false;
 // Conveyor belt velocity for the current frame, captured in the CalcVelocity before-hook and
 // re-added in the _AFTER hook (mirrors FG's mAddedVelocity layering). Local player only -> static.
 static FVector GHLBeltVelocity = FVector::ZeroVector;
+// The belt velocity the _AFTER hook actually added last frame: only that is in Velocity now, so only that
+// comes off (HLMovementCore::OwnVelocityUnderBelt). Zero after a frame we didn't set (airborne, vanilla path).
+static FVector GHLBeltAdded = FVector::ZeroVector;
 
 // ABH interval gating: the ABH boost is only earned by a jump spaced far enough from the previous
 // one. Going up a ramp, auto-bhop re-jumps with a tiny interval between hops; without this gate every
@@ -295,6 +298,7 @@ static void HLSyncPlayerStateOwner(const UCharacterMovementComponent* Self)
     GHLSurfLaunchActive = false;
     GHLApplyDesiredVelocity = false;
     GHLBeltVelocity = FVector::ZeroVector;
+    GHLBeltAdded = FVector::ZeroVector;
     GHLLastJumpTimeSeconds = -1000.0f;
     GHLJumpSoundFoot = 0;
     GHLSurfVel = FVector::ZeroVector;
@@ -352,12 +356,14 @@ namespace HLMovementHooks
                 const FVector WishDir = HLComputeWishDir(Self);
                 const float WishSpeed = Self->GetIsSprinting() ? S.Params.SprintMaxSpeed : S.Params.MaxSpeed;
 
-                // Conveyor momentum: lift the belt's contribution out so HL friction/accel act only
-                // on the player's own velocity; the _AFTER hook re-adds it. Leaving the belt (B->0)
+                // Conveyor momentum (HL1 basevelocity): lift the belt's push out so HL friction/accel act only
+                // on the player's own velocity; the _AFTER hook re-adds it. Only the push added last frame comes
+                // off: landing on / stepping onto a belt keeps your full speed and the belt adds on top (a bhop
+                // off a belt gains its speed, like HL1). Leaving the belt (B->0)
                 // folds the belt speed into the own velocity -> momentum carries into the air.
                 const FVector BeltVel = HLGetConveyorBaseVelocity(Self);
                 GHLBeltVelocity = BeltVel;
-                const FVector OwnVel = Self->Velocity - BeltVel;
+                const FVector OwnVel = HLMovementCore::OwnVelocityUnderBelt(Self->Velocity, BeltVel, GHLBeltAdded);
                 if (S.bDebug)
                 {
                     FHLDebugState& D = FHLDebugState::Get();
@@ -449,9 +455,11 @@ namespace HLMovementHooks
         SUBSCRIBE_METHOD_VIRTUAL_AFTER(UFGCharacterMovementComponent::CalcVelocity, Sample,
             [](UFGCharacterMovementComponent* Self, float Dt, float Friction, bool bFluid, float BrakingDecel)
             {
-                if (GHLApplyDesiredVelocity && HLIsLocalPlayerMovement(Self))
+                if (HLIsLocalPlayerMovement(Self))
                 {
-                    Self->Velocity = GHLDesiredVelocity + GHLBeltVelocity;
+                    if (GHLApplyDesiredVelocity) { Self->Velocity = GHLDesiredVelocity + GHLBeltVelocity; }
+                    // What Velocity now carries of the belt (nothing when we didn't set it this frame).
+                    GHLBeltAdded = GHLApplyDesiredVelocity ? GHLBeltVelocity : FVector::ZeroVector;
                 }
                 GHLApplyDesiredVelocity = false;
             });

@@ -71,6 +71,22 @@ bool FHLMoveSurfAirAccelTest::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHLMoveBeltTest, "HalfLifeMovement.Core.OwnVelocityUnderBelt",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FHLMoveBeltTest::RunTest(const FString&)
+{
+    const FVector Belt(0, 240, 0);
+    // Riding: last frame added the belt, so it comes off again (HL acts on your own speed only).
+    TestTrue(TEXT("riding: own speed"), HLMovementCore::OwnVelocityUnderBelt(FVector(300, 240, 0), Belt, Belt).Equals(FVector(300, 0, 0)));
+    // Landing on a belt from a bhop: the air speed has no belt in it, nothing comes off -> belt adds on top.
+    TestTrue(TEXT("landing: nothing removed"), HLMovementCore::OwnVelocityUnderBelt(FVector(900, 0, -300), Belt, FVector::ZeroVector).Equals(FVector(900, 0, -300)));
+    // Off the belt (jumped): nothing removed, its speed is kept.
+    TestTrue(TEXT("off: speed kept"), HLMovementCore::OwnVelocityUnderBelt(FVector(300, 240, 700), FVector::ZeroVector, Belt).Equals(FVector(300, 240, 700)));
+    // Onto a faster belt: only what was added last frame comes off.
+    TestTrue(TEXT("belt change: remove what was added"), HLMovementCore::OwnVelocityUnderBelt(FVector(300, 240, 0), FVector(0, 480, 0), Belt).Equals(FVector(300, 0, 0)));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHLMoveClipTest, "HalfLifeMovement.Core.ClipVelocity",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FHLMoveClipTest::RunTest(const FString&)
